@@ -47,7 +47,7 @@ see [Fixed and Remaining Issues](#fixed-and-remaining-issues).
   open-sourced our handcrafted **desktop assistant app** for debugging. Once connected to GLM-4.5V, it can capture
   visual information from your PC screen via screenshots or screen recordings. Feel free to try it out or customize it
   into your own multimodal assistant. Click [here](https://huggingface.co/spaces/zai-org/GLM-4.5V-Demo-App) to download
-  the installer or [build from source](examples/vllm-chat-helper/README.md)!
+  the installer or [build from source](examples/vlm-helper/README.md)!
 - **News**: `2025/07/16`: We have open-sourced the **VLM Reward System** used to train GLM-4.1V-Thinking.View
   the [code repository](glmv_reward) and run locally: `python examples/reward_system_demo.py`.
 - **News**: `2025/07/01`: We released **GLM-4.1V-9B-Thinking** and
