@@ -23,11 +23,7 @@ Notes:
 import argparse
 import re
 
-from transformers import (
-    AutoProcessor,
-    Glm4vForConditionalGeneration,
-    Glm4vMoeForConditionalGeneration,
-)
+from transformers import AutoModelForImageTextToText, AutoProcessor
 
 
 def build_content(image_paths, video_path, text):
@@ -39,6 +35,18 @@ def build_content(image_paths, video_path, text):
         content.append({"type": "video", "url": video_path})
     content.append({"type": "text", "text": text})
     return content
+
+
+def extract_answer(raw):
+    """Return the final answer of a reply, without the reasoning.
+
+    GLM-4.1V-Thinking wraps it in <answer>...</answer>. GLM-4.5V and GLM-4.6V
+    write it directly after </think>, without <answer> tags.
+    """
+    match = re.search(r"<answer>(.*?)</answer>", raw, re.DOTALL)
+    if match:
+        return match.group(1).strip()
+    return raw.split("</think>")[-1].strip()
 
 
 def main():
@@ -56,14 +64,11 @@ def main():
 
     args = parser.parse_args()
     processor = AutoProcessor.from_pretrained(args.model_path)
-    if "GLM-4.5V" in args.model_path:
-        model = Glm4vMoeForConditionalGeneration.from_pretrained(
-            args.model_path, torch_dtype="auto", device_map="auto"
-        )
-    else:
-        model = Glm4vForConditionalGeneration.from_pretrained(
-            args.model_path, torch_dtype="auto", device_map="auto"
-        )
+    # Pick the class from config.json: GLM-4.5V and GLM-4.6V are MoE (glm4v_moe),
+    # GLM-4.1V and GLM-4.6V-Flash are dense (glm4v).
+    model = AutoModelForImageTextToText.from_pretrained(
+        args.model_path, torch_dtype="auto", device_map="auto"
+    )
 
     messages = []
     first_turn = True
@@ -102,8 +107,7 @@ def main():
         raw = processor.decode(
             output[0][inputs["input_ids"].shape[1] : -1], skip_special_tokens=False
         )
-        match = re.search(r"<answer>(.*?)</answer>", raw, re.DOTALL)
-        answer = match.group(1).strip() if match else ""
+        answer = extract_answer(raw)
         messages.append(
             {"role": "assistant", "content": [{"type": "text", "text": answer}]}
         )
