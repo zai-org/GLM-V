@@ -37,9 +37,8 @@ import fitz
 import gradio as gr
 import spaces
 from transformers import (
+    AutoModelForImageTextToText,
     AutoProcessor,
-    Glm4vForConditionalGeneration,
-    Glm4vMoeForConditionalGeneration,
     TextIteratorStreamer,
 )
 
@@ -64,14 +63,11 @@ model = None
 def load_model():
     global processor, model
     processor = AutoProcessor.from_pretrained(MODEL_PATH)
-    if "GLM-4.5V" in MODEL_PATH:
-        model = Glm4vMoeForConditionalGeneration.from_pretrained(
-            MODEL_PATH, torch_dtype="auto", device_map="auto"
-        )
-    else:
-        model = Glm4vForConditionalGeneration.from_pretrained(
-            MODEL_PATH, torch_dtype="auto", device_map="auto"
-        )
+    # Pick the class from config.json: GLM-4.5V and GLM-4.6V are MoE (glm4v_moe),
+    # GLM-4.1V and GLM-4.6V-Flash are dense (glm4v).
+    model = AutoModelForImageTextToText.from_pretrained(
+        MODEL_PATH, torch_dtype="auto", device_map="auto"
+    )
 
 
 class GLM4VModel:
@@ -169,6 +165,13 @@ class GLM4VModel:
                     answer_html = seg.group(1).strip()
             else:
                 answer_html = buf.split("<answer>", 1)[1]
+        elif "</think>" in buf:
+            # GLM-4.5V and GLM-4.6V answer directly after </think>, without <answer> tags.
+            answer_html = buf.split("</think>", 1)[1]
+            # The streamer keeps special tokens, so drop the stop token that ends the turn.
+            answer_html = re.split(
+                r"<\|(?:user|observation|endoftext)\|>", answer_html, maxsplit=1
+            )[0].strip()
 
         if not think_html and not answer_html:
             return self._strip_html(buf)
