@@ -20,6 +20,18 @@ from decord import VideoReader, cpu
 from PIL import Image
 
 
+# A coordinate value: optional sign, integer part, optional fractional part.
+# Must accept single-digit values such as 0, which the model emits for boxes
+# that touch the top or left edge of the image.
+_COORD_NUMBER = r"-?\d+(?:\.\d+)?"
+
+
+def _coords_list_pattern(n):
+    """Regex for a bracketed list of exactly `n` coordinate numbers."""
+    item = r"\s*" + _COORD_NUMBER + r"\s*"
+    return r"(\[" + ",".join([item] * n) + r"\])"
+
+
 def _to_number(x):
     if isinstance(x, (int, float)):
         return x
@@ -416,12 +428,12 @@ def parse_detection_js(txt, match_all_keys=False):
         ),  # (pre, mid, post)
         "bbox_2d": (
             r"[\'\"]bbox_2d[\'\"]\s*:\s*",
-            r"(\[\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\])",
+            _coords_list_pattern(4),
             ".*",
         ),
         "bbox_3d": (
             r"[\'\"]bbox_3d[\'\"]\s*:\s*",
-            r"(\[\s*-*\d+\.*\d+\s*,\s*-*\d+\.*\d+\s*,\s*-*\d+\.*\d+\s*,\s*-*\d+\.*\d+\s*,\s*-*\d+\.*\d+\s*,\s*-*\d+\.*\d+\s*,\s*-*\d+\.*\d+\s*,\s*-*\d+\.*\d+\s*,\s*-*\d+\.*\d+\s*\])",
+            _coords_list_pattern(9),
             ".*",
         ),
     }
