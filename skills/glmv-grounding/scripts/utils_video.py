@@ -19,7 +19,6 @@ import numpy as np
 from decord import VideoReader, cpu
 from PIL import Image
 
-
 # A coordinate value: optional sign, integer part, optional fractional part.
 # Must accept single-digit values such as 0, which the model emits for boxes
 # that touch the top or left edge of the image.

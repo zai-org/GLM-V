@@ -2,7 +2,6 @@ import json
 import re
 from ast import literal_eval
 
-
 # A coordinate value: optional sign, integer part, optional fractional part.
 # Must accept single-digit values such as 0, which the model emits for boxes
 # that touch the top or left edge of the image.

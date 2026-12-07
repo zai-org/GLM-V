@@ -16,7 +16,6 @@ for _mod in ("decord", "cv2", "matplotlib", "matplotlib.pyplot"):
         sys.modules[_mod] = MagicMock()
 
 import pytest  # noqa: E402
-
 import utils_detection  # noqa: E402
 import utils_video  # noqa: E402
 
