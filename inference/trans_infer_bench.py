@@ -92,15 +92,9 @@ class RobustInference:
             inputs["input_ids"], first_output_ids
         )
 
-        force_inputs = {
-            "input_ids": force_input_ids.to(self.model.device),
-            "attention_mask": torch.ones_like(force_input_ids).to(self.model.device),
-        }
-
-        if "pixel_values" in inputs:
-            force_inputs["pixel_values"] = inputs["pixel_values"]
-        if "video_metadata" in inputs:
-            force_inputs["video_metadata"] = inputs["video_metadata"]
+        force_inputs = self._prepare_force_model_inputs(
+            inputs, force_input_ids, input_length
+        )
 
         second_generated_ids = self.model.generate(
             **force_inputs,
@@ -131,6 +125,35 @@ class RobustInference:
             "total_generation_length": len(complete_output_ids),
             "generation_rounds": 2,
         }
+
+    def _prepare_force_model_inputs(self, inputs, force_input_ids, input_length):
+        """Build the inputs for the forced continuation round.
+
+        The continuation re-feeds the original prompt, so it still contains the
+        image/video placeholder tokens and must carry every multimodal tensor
+        from the first round (pixel_values / pixel_values_videos,
+        image_grid_thw / video_grid_thw, ...). Per-token tensors such as
+        mm_token_type_ids are extended to the new length; the appended
+        generated and forced tokens are plain text (0).
+        """
+        force_length = force_input_ids.shape[1]
+        force_inputs = {
+            "input_ids": force_input_ids.to(self.model.device),
+            "attention_mask": torch.ones_like(force_input_ids).to(self.model.device),
+        }
+        for key, value in inputs.items():
+            if key in force_inputs:
+                continue
+            if (
+                torch.is_tensor(value)
+                and value.dim() == 2
+                and value.shape[0] == force_input_ids.shape[0]
+                and value.shape[1] == input_length
+            ):
+                pad = value.new_zeros((value.shape[0], force_length - input_length))
+                value = torch.cat([value, pad], dim=1)
+            force_inputs[key] = value
+        return force_inputs
 
     def _check_needs_completion_by_tokens(self, output_token_ids, max_tokens):
         token_list = output_token_ids.tolist()
