@@ -13,7 +13,6 @@ import argparse
 import base64
 import io
 import ipaddress
-import json
 import logging
 import mimetypes
 import os
@@ -332,6 +331,33 @@ def _make_api_request(api_url: str, api_key: str, payload: dict) -> dict:
 # =============================================================================
 
 
+def _extract_answer_text(raw_result: Any) -> str:
+    """Return the assistant answer text from a chat-completions response.
+
+    ``choices[0].message.content`` may be a plain string or a list of content
+    parts (``[{"type": "text", "text": ...}, ...]``). Falls back to an empty
+    string when the response has no answer content.
+    """
+    if not isinstance(raw_result, dict):
+        return ""
+    choices = raw_result.get("choices") or []
+    if not choices or not isinstance(choices[0], dict):
+        return ""
+    message = choices[0].get("message") or {}
+    content = message.get("content") if isinstance(message, dict) else None
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for part in content:
+            if isinstance(part, str):
+                parts.append(part)
+            elif isinstance(part, dict) and isinstance(part.get("text"), str):
+                parts.append(part["text"])
+        return "".join(parts)
+    return ""
+
+
 def get_grounding_results(
     image: str | None,
     prompt: str,
@@ -429,8 +455,11 @@ def get_grounding_results(
     except RuntimeError as e:
         return _error("API_ERROR", str(e), source)
 
-    # Parsers in utils expect text; normalize response to string once.
-    raw_text = json.dumps(raw_result, ensure_ascii=False)
+    # Parse only the model's answer text. Serializing the whole response with
+    # json.dumps escapes every quote inside the answer (\"bbox_2d\"), which the
+    # detection/tracking parsers cannot read, and would also pull in the
+    # reasoning_content and request metadata.
+    raw_text = _extract_answer_text(raw_result)
 
     # Parse grounding result
     if video:
