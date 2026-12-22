@@ -2,6 +2,7 @@
 
 
 import re
+from decimal import Decimal
 from typing import Any, Optional, cast
 
 from glmv_reward.utils.llm import post_query_llm
@@ -11,6 +12,7 @@ from glmv_reward.utils.text import find_boxed_content, protect_template
 from ._base_verifier import Verifier
 
 _logger = get_logger(__name__)
+_COUNT = re.compile(r"\d+(?:\.0+)?")
 
 
 class CountingVerifier(Verifier):
@@ -92,8 +94,9 @@ class CountingVerifier(Verifier):
         if extracted_answer == ground_truth:
             return 1.0
 
-        if extracted_answer.isdigit() and ground_truth.isdigit():
-            if int(extracted_answer) == int(ground_truth):
+        # Only compare whole counts locally. isdigit() also accepts symbols such as ².
+        if _COUNT.fullmatch(extracted_answer) and _COUNT.fullmatch(ground_truth):
+            if Decimal(extracted_answer) == Decimal(ground_truth):
                 return 1.0
 
         if (
