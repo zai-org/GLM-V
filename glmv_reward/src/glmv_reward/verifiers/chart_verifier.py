@@ -2,6 +2,7 @@
 
 
 import re
+from decimal import Decimal, DecimalException
 from typing import Any, Optional, cast
 
 from glmv_reward.utils.llm import post_query_llm
@@ -96,42 +97,20 @@ class ChartVerifier(Verifier):
         if extracted_answer == ground_truth:
             return 1.0
 
-        # ! seems hacky
-        def is_year_question(question: str, answer1: str, answer2: str) -> bool:
-            """check if the question's answer is about year"""
-            del question
-            # ? question is not used?
-            # year_keywords = ['year', 'when', 'date', 'time']
-            # question_lower = question.lower()
-            # has_year_keyword = any(keyword in question_lower for keyword in year_keywords)
+        def is_year(value: Decimal) -> bool:
+            return 1000 <= abs(value) <= 3000 and value == value.to_integral_value()
 
-            try:
-                num1 = float(answer1)
-                num2 = float(answer2)
-            except Exception:
-                return False
-            else:
-                return (
-                    1000 <= abs(num1) <= 3000 and num1 == int(num1) and 1000 <= abs(num2) <= 3000 and num2 == int(num2)
-                )
-
+        # Both inputs are strings. Parse decimal literals without evaluating expressions.
         try:
-            from sympy import Basic, sympify
-
-            extract_answer_number = cast(Basic, sympify(extracted_answer, strict=True))
-            extract_gt_answer_number = cast(Basic, sympify(ground_truth, strict=True))
-        except Exception:
+            prediction = Decimal(extracted_answer)
+            reference = Decimal(ground_truth)
+            if prediction.is_finite() and reference.is_finite():
+                if question is not None and is_year(prediction) and is_year(reference):
+                    return 1.0 if prediction == reference else 0.0
+                relative_error = abs(prediction - reference) / (abs(reference) + Decimal("1e-6"))
+                return 1.0 if relative_error < Decimal(str(self.sympy_tolerance)) else self.min_reward
+        except DecimalException:
             _logger.debug("Failed to convert the answer to a numeric value. Skip number match.")
-        else:
-            if extract_answer_number.is_real and extract_gt_answer_number.is_real:
-                if question is not None and is_year_question(question, extracted_answer, ground_truth):
-                    return 1.0 if extract_answer_number == extract_gt_answer_number else 0.0
-                if (
-                    abs(extract_answer_number - extract_gt_answer_number) / (abs(extract_gt_answer_number) + 1e-6)
-                    < self.sympy_tolerance
-                ):
-                    return 1.0
-                return self.min_reward
 
         if self.enable_llm_judge_fallback:
             return self._llm_judge_fallback(extracted_answer, ground_truth, question, image_file)
