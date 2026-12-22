@@ -4,6 +4,23 @@ import pytest
 from glmv_reward.verifiers import CountingVerifier
 
 
+@pytest.mark.parametrize(
+    "answer, label, expected",
+    [
+        ("001", "1.00", 1.0),
+        ("２.0", "2", 1.0),
+        ("①", "1", 0.0),
+        ("2", "²", 0.0),
+        ("0" * 5000 + "3", "3", 1.0),
+        ("1.25", "1", 0.0),
+        ("1e2", "100", 0.0),
+    ],
+)
+def test_count_comparison_without_llm(answer: str, label: str, expected: float) -> None:
+    verifier = CountingVerifier(enable_llm_judge_fallback=False)
+    assert verifier.judge(answer, label) == expected
+
+
 def test_extract_correct_format_strict(counting_verifier):
     response = "<think>The answer is 1+x.</think><|begin_of_box|>1+x<|end_of_box|>"
     assert counting_verifier.extract_answer(response) == "1+x"
