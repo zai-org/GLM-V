@@ -106,9 +106,10 @@ class OCRVerifier(Verifier):
         extracted_answer = extracted_answer.strip().replace("\n", " ").replace(" ", "")
         ground_truth = ground_truth.strip().replace("\n", " ").replace(" ", "")
 
-        similarity = 1 - editdistance.eval(extracted_answer, ground_truth) / max(
-            len(extracted_answer), len(ground_truth)
-        )
+        max_length = max(len(extracted_answer), len(ground_truth))
+        if max_length == 0:
+            return self.min_reward
+        similarity = 1 - editdistance.eval(extracted_answer, ground_truth) / max_length
 
         if similarity >= self.edit_distance_upper_bound:
             return 1.0
