@@ -2,7 +2,7 @@
 
 
 import re
-from decimal import Decimal, DecimalException
+from decimal import Decimal, DecimalException, InvalidOperation
 from typing import Any, Optional, cast
 
 from glmv_reward.utils.llm import post_query_llm
@@ -100,10 +100,16 @@ class ChartVerifier(Verifier):
         def is_year(value: Decimal) -> bool:
             return 1000 <= abs(value) <= 3000 and value == value.to_integral_value()
 
+        def parse_number(value: str) -> Decimal:
+            # Decimal strips even leading, trailing and repeated underscores.
+            if "_" in value and re.search(r"(?<!\d)_|_(?!\d)", value):
+                raise InvalidOperation
+            return Decimal(value)
+
         # Both inputs are strings. Parse decimal literals without evaluating expressions.
         try:
-            prediction = Decimal(extracted_answer)
-            reference = Decimal(ground_truth)
+            prediction = parse_number(extracted_answer)
+            reference = parse_number(ground_truth)
             if prediction.is_finite() and reference.is_finite():
                 if question is not None and is_year(prediction) and is_year(reference):
                     return 1.0 if prediction == reference else 0.0

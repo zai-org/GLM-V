@@ -34,6 +34,19 @@ def test_chart_only_falls_back_for_non_numeric_answers(chart_verifier, monkeypat
     assert chart_verifier.judge("inf", "3") == 0.5
 
 
+@pytest.mark.parametrize("value", ["_10", "10_", "1__0", "1_.0", "1._0", "1_e1", "1e_1", "1e+_1"])
+def test_chart_malformed_digit_separators_use_fallback(chart_verifier, monkeypatch, value):
+    monkeypatch.setattr(chart_verifier, "_llm_judge_fallback", lambda *_args: 0.5)
+    assert chart_verifier.judge(value, "10") == 0.5
+    assert chart_verifier.judge("10", value) == 0.5
+
+
+def test_chart_digit_separators_between_digits(chart_verifier, monkeypatch):
+    monkeypatch.setattr(chart_verifier, "_llm_judge_fallback", lambda *_args: 0.5)
+    assert chart_verifier.judge("1_000", "1000") == 1.0
+    assert chart_verifier.judge("1.2_5e1", "12.5") == 1.0
+
+
 def test_extract_answer(chart_verifier):
     response = "<think>The answer is 1+x.</think><|begin_of_box|>1+x<|end_of_box|>"
     assert chart_verifier.extract_answer(response) == "1+x"
