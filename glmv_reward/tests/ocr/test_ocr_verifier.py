@@ -1,6 +1,11 @@
 import pytest
 
 
+@pytest.mark.parametrize(("prediction", "reference"), [("", ""), (" \n ", "\t"), ("", "text"), ("text", "")])
+def test_empty_ocr_text(ocr_verifier, prediction, reference):
+    assert ocr_verifier.judge(prediction, reference) == ocr_verifier.min_reward
+
+
 def test_ocr_text_recognition(ocr_verifier):
     """Test OCR text recognition with various text formats"""
     # Test Chinese text recognition
